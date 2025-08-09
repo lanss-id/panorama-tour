@@ -1,35 +1,58 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import './index.css'
+import PanoramaViewer from './components/PanoramaViewer'
+import ControlBar from './components/ControlBar'
+import MenuPanorama from './components/MenuPanorama'
+import { useEffect, useMemo } from 'react'
+import { useTourStore } from './store/useTourStore'
+import { convertYawToLong, convertPitchToLat, getLucideIconUrl } from './utils/pano'
 
 function App() {
-  const [count, setCount] = useState(0)
+    const { loadTour, panoramas, hotspots, currentPanoramaId, setCurrentPanoramaId } = useTourStore()
 
-  return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    useEffect(() => {
+        loadTour()
+    }, [loadTour])
+
+    const currentPanorama = useMemo(() => panoramas.find(p => p.id === currentPanoramaId) ?? null, [panoramas, currentPanoramaId])
+
+    const markers = useMemo(() => {
+        return hotspots
+            .filter(h => h.panorama_id === currentPanoramaId)
+            .map(h => ({
+                id: h.id,
+                longitude: convertYawToLong(h.yaw),
+                latitude: convertPitchToLat(h.pitch),
+                image: getLucideIconUrl(h.icon),
+                size: h.size,
+                tooltip: h.label ?? undefined,
+                data: { targetPanoramaId: h.target_panorama_id },
+            }))
+    }, [hotspots, currentPanoramaId])
+
+    const handleToggleFullscreen = () => {
+        const root = document.documentElement
+        if (!document.fullscreenElement) {
+            root.requestFullscreen?.()
+        } else {
+            document.exitFullscreen?.()
+        }
+    }
+
+    const handleNavigateTo = (targetPanoramaId: string) => {
+        setCurrentPanoramaId(targetPanoramaId)
+    }
+
+    return (
+        <div className="h-screen w-screen relative">
+            <PanoramaViewer
+                panoramaUrl={currentPanorama?.image_url}
+                markers={markers}
+                onMarkerClick={handleNavigateTo}
+            />
+            <ControlBar onToggleFullscreen={handleToggleFullscreen} />
+            <MenuPanorama items={panoramas.map(p => ({ id: p.id, name: p.name }))} onSelect={handleNavigateTo} />
+        </div>
+    )
 }
 
 export default App
